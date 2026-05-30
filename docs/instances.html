@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Instances — Openflow</title>
+  <meta name="description" content="The Openflow instance lifecycle: create, start, stop, templates, palette, aliases, duplicate." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html" aria-current="page">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#lifecycle">lifecycle</a></li>
+          <li><a href="#templates">templates</a></li>
+          <li><a href="#resources">resource limits</a></li>
+          <li><a href="#palette">palette modules</a></li>
+          <li><a href="#env">env vars</a></li>
+          <li><a href="#aliases">subdomain aliases</a></li>
+          <li><a href="#duplicate">duplicate</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / instances</p>
+        <h1>Instances</h1>
+        <p class="doc-lede">
+          An instance is one Node-RED runtime: one Docker container, one subdomain, one
+          <code>/data</code> volume, one set of resource limits. Everything you do day-to-day in
+          Openflow happens to an instance.
+        </p>
+
+        <h2 id="lifecycle">Lifecycle</h2>
+        <p>
+          An instance is always in one of five states. The state machine is intentionally simple.
+        </p>
+
+        <table>
+          <thead><tr><th>state</th><th>what it means</th></tr></thead>
+          <tbody>
+            <tr><td class="dim"><code>stopped</code></td><td>row exists, no container</td></tr>
+            <tr><td class="ok"><code>starting</code></td><td>pull, create, start in flight</td></tr>
+            <tr><td class="ok"><code>running</code></td><td>container is up and Node-RED is answering on its port</td></tr>
+            <tr><td class="dim"><code>stopping</code></td><td>graceful stop in flight</td></tr>
+            <tr><td><code>error</code></td><td>last transition failed; <code>errorMessage</code> on the row has the reason</td></tr>
+          </tbody>
+        </table>
+
+        <p>From the dashboard:</p>
+
+        <ul>
+          <li><b>Create</b> inserts the row. Nothing is running yet. You pick a subdomain, a template, and resource limits.</li>
+          <li><b>Start</b> creates and starts the container. Pulls the template image if it isn't cached locally.</li>
+          <li><b>Stop</b> sends SIGTERM with a 10-second timeout, then SIGKILL.</li>
+          <li><b>Restart</b> is stop-then-start. Recreates the container, so config changes (env vars, aliases, palette) apply.</li>
+          <li><b>Delete</b> stops the container, removes it, deletes the row, deletes <code>data/instances/&lt;id&gt;/</code>. Permanent.</li>
+        </ul>
+
+        <p>The same operations are available through the API at <code>/api/instances/:id/{start,stop,delete}</code>.</p>
+
+        <h2 id="templates">Templates</h2>
+        <p>
+          A template is a Docker image plus default resource bounds. Openflow ships two:
+        </p>
+
+        <table>
+          <thead><tr><th>template</th><th>image</th><th>defaults</th></tr></thead>
+          <tbody>
+            <tr><td><code>nodered-4.0</code></td><td><code>openflow/node-red:4.0</code></td><td>256 MB &mdash; 2 GB, 0.25 &mdash; 2.0 CPU</td></tr>
+            <tr><td><code>nodered-3.1</code></td><td><code>openflow/node-red:3.1</code></td><td>same bounds</td></tr>
+          </tbody>
+        </table>
+
+        <p>
+          Both images are upstream Node-RED with three additions baked in:
+        </p>
+        <ul>
+          <li><code>passport-custom</code> for the magic-token authentication strategy.</li>
+          <li>An Openflow-flavored <code>settings.js</code> that promotes the launch token to a long-lived cookie.</li>
+          <li>The in-editor toolbar (<code>/opt/openflow/toolbar.js</code>, served via Node-RED's <code>editorTheme.page</code>).</li>
+        </ul>
+
+        <p>
+          Admins can register additional templates from the Admin tab. Any image that runs upstream
+          Node-RED 3.x or 4.x and respects the same env-var contract will work.
+        </p>
+
+        <h2 id="resources">Resource limits</h2>
+        <p>
+          Memory and CPU limits are per-instance, in the instance's settings. Defaults come from
+          the template; overrides are bounded by the template's <code>min</code>/<code>max</code>.
+          Limits are enforced by Docker (<code>--memory</code> and <code>--cpus</code>); a flow
+          exceeding memory gets OOM-killed and the container restarts via the unless-stopped
+          policy.
+        </p>
+
+        <h2 id="palette">Palette modules</h2>
+        <p>
+          Extra npm packages that the entrypoint installs into <code>/data</code> before Node-RED
+          starts. Configured per-instance as a list of npm specs:
+        </p>
+
+<pre>node-red-contrib-postgresql@0.14.2
+node-red-contrib-redis</pre>
+
+        <p>
+          The first start installs them, subsequent starts are a fast no-op once cached. Adding or
+          removing a palette module requires a restart.
+        </p>
+
+        <h2 id="env">Env vars</h2>
+        <p>
+          Per-instance environment variables, set through the dashboard, are exposed to the flow
+          like any other env var. The container also gets a set of platform-injected ones
+          (prefixed <code>OPENFLOW_</code>) which you cannot shadow. See the
+          <a href="/docs/configuration.html" style="color: var(--copper);">configuration reference</a>
+          for the full list.
+        </p>
+
+        <h2 id="aliases">Subdomain aliases</h2>
+        <p>
+          An instance can answer to more than one URL slug. Useful for renames: the primary slug
+          becomes <code>analytics-v2</code>, but legacy callers keep hitting
+          <code>analytics</code>. Add the old slug as an alias from the Danger Zone tab.
+        </p>
+        <p>
+          Each alias becomes a Docker network alias on the same container
+          (<code>nodered-&lt;alias&gt;</code>), so nginx's wildcard subdomain block resolves all of
+          them to the same upstream without per-host configuration.
+        </p>
+
+        <blockquote>
+          <b>operational note</b>
+          Adding or removing an alias requires a restart, because Docker network aliases are
+          pinned at container-create time. The UI says so on the response toast; the
+          <code>restartNeeded</code> flag in the API response carries the same signal. A 502 from
+          nginx after adding an alias means the restart hasn't happened yet.
+        </blockquote>
+
+        <h2 id="duplicate">Duplicate</h2>
+        <p>
+          From the Danger Zone tab. Pick a new subdomain, optionally a new project, optionally a
+          new display name. The new instance:
+        </p>
+        <ul>
+          <li>Gets a fresh magic token and a fresh MQTT username/password pair.</li>
+          <li>Copies the source's <code>/data</code> directory verbatim, so flows, palette installs, and any node-state come along.</li>
+          <li>Carries the source's <code>credentialSecret</code>, so its encrypted credentials decrypt.</li>
+          <li>Starts stopped. Click Start when you're ready.</li>
+        </ul>
+        <p>
+          The original is untouched. Useful for promoting a working flow into a new environment, or
+          for forking a sandbox before a risky change.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Docs — Openflow</title>
+  <meta name="description" content="Openflow documentation: install, architecture, configuration." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc" aria-label="Documentation index">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/" aria-current="page">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+              </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs</p>
+        <h1>Openflow documentation</h1>
+        <p class="doc-lede">
+          Ten pages, grouped into four sections.
+          <a href="/docs/install.html" style="color: var(--copper);">Install</a> covers the three
+          shapes a deploy can take,
+          <a href="/docs/architecture.html" style="color: var(--copper);">architecture</a>
+          covers what runs where and why, and the rest covers the day-to-day.
+        </p>
+
+        <h2>What Openflow is</h2>
+        <p>
+          A self-hosted, multi-tenant Node-RED platform. One Docker container per instance, on its own
+          subdomain, with isolated <code>/data</code>, isolated resource limits, and isolated MQTT
+          namespacing. A single manager process (the Openflow backend, written in Fastify + TypeScript)
+          supervises the lot, owns Postgres, and serves a small React UI.
+        </p>
+        <p>
+          The whole thing fits on a single host with Docker and a Postgres. Larger deploys move Postgres
+          off-box and put an ALB or a Kubernetes ingress in front. The architecture doesn't change.
+        </p>
+
+        <h2>What Openflow is not</h2>
+        <ul>
+          <li>It is not a Node-RED fork. We host upstream Node-RED images, unmodified except for the
+            authentication shim in <code>settings.js</code> and the Openflow toolbar that injects into
+            <code>editorTheme.page</code>.</li>
+          <li>It is not a paid product with an open-source loss-leader. The repository is the whole
+            project, Apache-2.0.</li>
+          <li>It is not a SaaS. No tenant runs in our infrastructure. There is no infrastructure but yours.</li>
+        </ul>
+
+        <h2>How the docs are organized</h2>
+        <p>
+          Four sections, ordered roughly by what you'll want to read first.
+        </p>
+
+        <h3>Getting started</h3>
+        <ul>
+          <li><a href="/docs/install.html" style="color: var(--copper);">install</a> &mdash; the three real
+            deploy shapes: Docker Compose on one host, the one-line installer for a fresh Ubuntu box,
+            and the Helm chart for a Kubernetes cluster.</li>
+          <li><a href="/docs/configuration.html" style="color: var(--copper);">configuration</a> &mdash;
+            the <code>.env</code> file, every key that matters, what's manager-level vs per-instance,
+            how to apply changes.</li>
+        </ul>
+
+        <h3>Using it</h3>
+        <ul>
+          <li><a href="/docs/projects.html" style="color: var(--copper);">projects</a> &mdash; the access
+            model: projects own instances, members access projects, roles are deliberately few.</li>
+          <li><a href="/docs/instances.html" style="color: var(--copper);">instances</a> &mdash; lifecycle,
+            templates, resource limits, palette modules, env vars, aliases, duplicating.</li>
+          <li><a href="/docs/backups.html" style="color: var(--copper);">backups &amp; snapshots</a> &mdash;
+            two distinct concepts, kept separate on purpose, with the restore procedures for each.</li>
+          <li><a href="/docs/authentication.html" style="color: var(--copper);">authentication</a> &mdash;
+            sign-in methods, passkeys, TOTP, the magic-token model for editor SSO, admin roles.</li>
+        </ul>
+
+        <h3>Integrations</h3>
+        <ul>
+          <li><a href="/docs/mqtt.html" style="color: var(--copper);">mqtt</a> &mdash; the EMQX broker,
+            per-project mountpoint isolation, connecting external clients, ports and TLS.</li>
+          <li><a href="/docs/ai-assistant.html" style="color: var(--copper);">ai assistant</a> &mdash; the
+            Claude-backed editor helper, what it can do, what data leaves the box, how to turn it off.</li>
+        </ul>
+
+        <h3>Reference</h3>
+        <ul>
+          <li><a href="/docs/architecture.html" style="color: var(--copper);">architecture</a> &mdash; request
+            flow end-to-end, magic-token in detail, MQTT mountpoint enforcement, snapshots vs backups.</li>
+          <li><a href="/docs/troubleshooting.html" style="color: var(--copper);">troubleshooting</a> &mdash;
+            the foot-guns we've actually hit, written as symptom &rarr; cause &rarr; fix.</li>
+        </ul>
+
+        <h2>Reading order</h2>
+        <p>
+          <b>If you are evaluating</b>: skim
+          <a href="/docs/architecture.html" style="color: var(--copper);">architecture</a> first to confirm
+          the shape matches what you want. If it does, follow
+          <a href="/docs/install.html" style="color: var(--copper);">install</a> with the smallest shape
+          (single-host Docker Compose) to get a feel.
+        </p>
+        <p>
+          <b>If you know you want to run it</b>: go straight to
+          <a href="/docs/install.html" style="color: var(--copper);">install</a>, then
+          <a href="/docs/configuration.html" style="color: var(--copper);">configuration</a>. Architecture
+          will make more sense after one instance is running.
+        </p>
+        <p>
+          <b>If something has gone wrong</b>: jump to
+          <a href="/docs/troubleshooting.html" style="color: var(--copper);">troubleshooting</a>. If your
+          symptom isn't listed, open a discussion on the repo so we can add it.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

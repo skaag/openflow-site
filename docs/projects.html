@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Projects — Openflow</title>
+  <meta name="description" content="Projects, membership, invitations, and the access model in Openflow." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html" aria-current="page">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#model">the model</a></li>
+          <li><a href="#roles">roles</a></li>
+          <li><a href="#invites">invitations</a></li>
+          <li><a href="#move">moving instances</a></li>
+          <li><a href="#mqtt-boundary">mqtt boundary</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / projects</p>
+        <h1>Projects</h1>
+        <p class="doc-lede">
+          A project is the unit of access in Openflow. Instances belong to projects; users get to
+          instances by being members of the project that owns them.
+        </p>
+
+        <h2 id="model">The model</h2>
+        <p>
+          Every user gets a default personal project at first login. Most teams quickly create
+          shared projects to group instances by domain (<code>integrations</code>,
+          <code>experiments</code>, <code>customer-x</code>) and invite their colleagues.
+        </p>
+        <p>
+          A project owns three things:
+        </p>
+        <ul>
+          <li>A <b>member list</b>: who can see and operate its instances.</li>
+          <li>A set of <b>instances</b>: the Node-RED runtimes themselves.</li>
+          <li>An <b>MQTT topic namespace</b>: the broker mountpoint
+            <code>openflow/&lt;projectId&gt;/</code>, used to isolate broker traffic between
+            tenants.</li>
+        </ul>
+
+        <h2 id="roles">Roles</h2>
+        <p>Two roles, deliberately few.</p>
+
+        <table>
+          <thead><tr><th>role</th><th>can</th></tr></thead>
+          <tbody>
+            <tr><td><code>owner</code></td><td>everything a member can, plus: add/remove members, rename the project, delete the project, transfer ownership</td></tr>
+            <tr><td><code>member</code></td><td>create, start, stop, edit, delete instances; launch the editor; manage backups and snapshots; configure MQTT</td></tr>
+          </tbody>
+        </table>
+
+        <p>
+          The platform also has a <b>super admin</b> role at the user level, set on
+          <code>users.is_super_admin</code>. Super admins can inspect any project and any instance
+          regardless of membership. The bit is set through the database directly or through the
+          admin tab if you're already an admin.
+        </p>
+
+        <h2 id="invites">Invitations</h2>
+        <p>
+          To add someone to a project, click <i>Invite</i> from the project page and enter their
+          email. The invitation is delivered to their in-product inbox (a generic per-user inbox
+          for platform notifications). They accept it from there and they're in.
+        </p>
+        <p>
+          If the email doesn't match a registered user, the invitation waits until they sign up.
+          Once they register with that email, the inbox item is waiting for them.
+        </p>
+
+        <h2 id="move">Moving instances between projects</h2>
+        <p>
+          From the instance's Danger Zone tab, pick the destination project from the dropdown and
+          confirm. Authorization requires that you're a member of both projects (the source and the
+          target). Platform admins can move any instance into any project.
+        </p>
+
+        <blockquote>
+          <b>operational note</b>
+          Moving an instance changes its MQTT topic mountpoint (the prefix becomes
+          <code>openflow/&lt;newProjectId&gt;/</code>). The new prefix is only applied when the
+          container is next created, not on the move itself. The Danger Zone shows
+          <i>Restart needed</i> after a successful move; restart the instance so the new
+          <code>OPENFLOW_MQTT_TOPIC_PREFIX</code> env var takes effect.
+        </blockquote>
+
+        <h2 id="mqtt-boundary">The MQTT boundary</h2>
+        <p>
+          Two instances in the <i>same</i> project share an MQTT namespace and can subscribe to
+          each other's topics directly. Two instances in <i>different</i> projects cannot, even if
+          they publish to identical-looking topic strings, because EMQX silently prefixes both
+          sides with the project mountpoint.
+        </p>
+        <p>
+          If you want two instances to exchange MQTT messages, put them in the same project. If
+          you want them isolated, put them in different projects. That's the only knob.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

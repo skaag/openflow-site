@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FreeFlow mark: a single copper square offset against a darker one,
+     echoing the brand-glyph + Patina palette. Minimal on purpose. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <rect x="6" y="6" width="20" height="20" fill="oklch(58% 0.13 45)" />
+  <rect x="9" y="9" width="20" height="20" fill="oklch(18% 0.015 50)" stroke="oklch(70% 0.14 50)" stroke-width="1.5" />
+</svg>

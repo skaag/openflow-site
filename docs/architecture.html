@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Architecture — Openflow</title>
+  <meta name="description" content="The Openflow architecture: request flow, magic-token auth, MQTT mountpoint isolation." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html" aria-current="page">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#shape">the shape</a></li>
+          <li><a href="#request">request flow</a></li>
+          <li><a href="#auth">magic-token auth</a></li>
+          <li><a href="#mqtt">mqtt isolation</a></li>
+          <li><a href="#state">state and storage</a></li>
+          <li><a href="#snapshots">snapshots vs backups</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / architecture</p>
+        <h1>Architecture</h1>
+        <p class="doc-lede">
+          What runs where, what talks to what, and why each piece exists.
+        </p>
+
+        <h2 id="shape">The shape</h2>
+        <p>
+          Three long-running processes: <b>the manager</b> (Fastify + TypeScript), <b>EMQX</b>
+          (shared MQTT broker), and <b>Postgres</b>. Plus one Node-RED container per instance, plus
+          one nginx container in front to terminate TLS and route by subdomain.
+        </p>
+        <p>
+          Everything except Postgres runs on the <code>openflow-network</code> Docker bridge, so
+          containers reach each other by name. Nginx proxies to <code>nodered-&lt;subdomain&gt;:1880</code>;
+          instance containers reach the manager via <code>host.docker.internal:4071</code> for the
+          magic-token validation callback; EMQX calls the manager at the same address for auth.
+        </p>
+
+        <h2 id="request">Request flow</h2>
+        <p>From the moment a user hits <code>wfengine.example.com</code>:</p>
+
+<pre><span class="comment"># 1. nginx (in container, port 443)</span>
+server_name ~^(?&lt;subdomain&gt;[^.]+)\.example\.com$;
+proxy_pass http://nodered-$subdomain:1880;
+
+<span class="comment"># 2. Docker DNS resolves nodered-wfengine to the right container</span>
+<span class="comment">#    (network aliases let one container answer to multiple names)</span>
+
+<span class="comment"># 3. Node-RED settings.js sees Authorization: Bearer &lt;MAGIC&gt;</span>
+<span class="comment">#    or a `openflow_token` cookie, and authenticates the request</span>
+
+<span class="comment"># 4. The editor loads. WebSocket /comms upgrade goes through the</span>
+<span class="comment">#    same middleware path; URL access_token is rewritten to MAGIC.</span></pre>
+
+        <p>
+          If nginx returns 404 (because Node-RED's <code>httpNodeRoot</code> is <code>/api</code> and
+          the caller forgot the prefix), the subdomain server's <code>error_page 404</code> falls
+          through to a <code>@api_fallback</code> location that rewrites the URL with <code>/api/</code>
+          and re-proxies. External webhook callers can use either form.
+        </p>
+
+        <h2 id="auth">Magic-token auth</h2>
+        <p>
+          The manager mints two tokens per instance, with two very different lifetimes:
+        </p>
+        <ul>
+          <li>The <b>magic token</b> is per-instance, stored on the row, injected as
+            <code>OPENFLOW_MAGIC_TOKEN</code> in the container's environment. Stable for the instance's
+            lifetime. Resolved by the editor's <code>tokens()</code> callback against the env var,
+            in memory, with no I/O. Survives restarts.</li>
+          <li>The <b>access token</b> is single-use, one-minute expiry, written to a hashed table in
+            Postgres. Generated each time the user clicks Launch.</li>
+        </ul>
+        <p>
+          When the access token lands at the editor, the Openflow shim in <code>settings.js</code>
+          immediately promotes the cookie to the magic token (<code>HttpOnly</code>, 30 days). Browser
+          requests carry it; the shim also rewrites <code>?access_token=</code> in the URL for WebSocket
+          upgrade. Result: a single click signs the user in, and the session survives instance
+          restarts without re-clicking Launch.
+        </p>
+
+        <h2 id="mqtt">MQTT isolation</h2>
+        <p>
+          One shared EMQX broker, multi-tenant. Tenant boundaries are enforced by
+          <b>mountpoints</b>, not ACLs.
+        </p>
+
+        <p>
+          On every CONNECT, EMQX calls the manager's <code>/mqtt/auth</code> route with the client's
+          username + password. The manager looks up the instance, returns
+          <code>{ result: 'allow', client_attrs: { tenant: 'ff/&lt;projectId&gt;/' } }</code>. EMQX
+          uses <code>client_attrs.tenant</code> as the mountpoint for that connection: every topic the
+          client publishes or subscribes to is automatically prefixed.
+        </p>
+
+        <p>
+          Two clients in the same project share the prefix and see each other's traffic. Clients in
+          different projects do not. The flow itself uses flat topic names (<code>db/update/job</code>),
+          and the broker handles the namespacing.
+        </p>
+
+        <h2 id="state">State and storage</h2>
+        <p>
+          The manager owns Postgres. The schema is straightforward:
+        </p>
+        <ul>
+          <li><code>users</code>, <code>projects</code>, <code>project_members</code>: identity and access.</li>
+          <li><code>instances</code>: subdomain, template, magic token, MQTT creds, resource limits.</li>
+          <li><code>instance_aliases</code>: additional URL slugs an instance answers to.</li>
+          <li><code>snapshots</code>: serialized flow + credentials, for promotion between projects.</li>
+          <li><code>backups</code>: metadata for full <code>/data</code> tar.gz archives.</li>
+          <li><code>audit_log</code>: actor + action + target. Optional LLM-summarized prose alongside.</li>
+        </ul>
+        <p>
+          Each instance's <code>/data</code> directory is a Docker bind mount under
+          <code>data/instances/&lt;instanceId&gt;/</code> on the host. Flows live there, palette modules
+          live there, Node-RED's own config files live there. Move that directory, move the instance.
+        </p>
+
+        <h2 id="snapshots">Snapshots vs backups</h2>
+        <p>
+          Two separate concepts, kept separate on purpose.
+        </p>
+        <table>
+          <thead><tr><th></th><th>snapshot</th><th>backup</th></tr></thead>
+          <tbody>
+            <tr><td>contents</td><td>flows.json + encrypted creds</td><td>tar.gz of /data</td></tr>
+            <tr><td>size</td><td>kB</td><td>MB to GB</td></tr>
+            <tr><td>use</td><td>promote between instances or projects</td><td>disaster recovery</td></tr>
+            <tr><td>cadence</td><td>on demand</td><td>nightly cron</td></tr>
+            <tr><td>restore</td><td>stop, rewrite flows, restart</td><td>stop, untar, restart</td></tr>
+          </tbody>
+        </table>
+
+        <p>
+          Snapshots are the unit promoted across environments. Backups are insurance. The dashboard's
+          Backups tab shows both; the in-editor toolbar's Snapshot button captures a snapshot, and the
+          dropdown next to it offers rollback.
+        </p>
+
+        <blockquote>
+          <b>operational note</b>
+          Adding a subdomain alias requires the instance container to be recreated, because Docker
+          network aliases are pinned at create time. The UI surfaces <code>restartNeeded: true</code>
+          on the response and the toast prompts the operator. Without that restart, the alias resolves
+          to no upstream and nginx returns 502.
+        </blockquote>
+
+        <p>
+          That is the whole architecture worth knowing on day one. Operational specifics
+          (single-file-mount nginx, certbot DNS-01 vs ACM, ALB target-group tuning) live in the
+          repository's <code>docs/</code> directory and the README.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

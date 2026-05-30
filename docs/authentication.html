@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Authentication — Openflow</title>
+  <meta name="description" content="Sign-in methods, the magic-token model, passkeys, TOTP, and admin roles." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html" aria-current="page">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#two-layers">two layers</a></li>
+          <li><a href="#sign-in">signing into openflow</a></li>
+          <li><a href="#passkeys">passkeys</a></li>
+          <li><a href="#totp">totp 2fa</a></li>
+          <li><a href="#editor-sso">editor sso</a></li>
+          <li><a href="#admin">admin &amp; super admin</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / authentication</p>
+        <h1>Authentication</h1>
+        <p class="doc-lede">
+          Two layers, kept separate: signing into the Openflow dashboard is a normal session
+          login; the Node-RED editor that sits behind it never asks for a password. SSO into the
+          editor is automatic, by capability token.
+        </p>
+
+        <h2 id="two-layers">Two layers</h2>
+        <ul>
+          <li>The <b>dashboard</b> (the manager's React UI) authenticates a user. It owns the
+            session and the platform roles.</li>
+          <li>The <b>editor</b> (the per-instance Node-RED) authenticates the same user against
+            a per-instance capability token, transparently, via the magic-token model.</li>
+        </ul>
+        <p>
+          You log in once. Clicking Launch on an instance opens the editor authenticated. No
+          per-editor account, no per-editor password.
+        </p>
+
+        <h2 id="sign-in">Signing into Openflow</h2>
+        <p>Three sign-in methods, all landing on the same cookie session:</p>
+
+        <h3>Email + password</h3>
+        <p>
+          Built in. Passwords are scrypt-hashed (16-byte salt, 64-byte key) and stored in
+          <code>users.password_hash</code>. The first user to register becomes the platform
+          admin. Subsequent password accounts are created by admins from the Admin tab.
+        </p>
+
+        <h3>Google OAuth</h3>
+        <p>
+          Optional. Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and
+          <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in the manager <code>.env</code>. The login
+          page gains a "Sign in with Google" button. Users are matched by email; an existing
+          password user picks up the Google ID on their first OAuth sign-in.
+        </p>
+
+        <h3>Passkey</h3>
+        <p>
+          WebAuthn, ECDSA P-256 or RSA, discoverable credential. Users register one from the
+          Profile tab, sign in from the login page with a single click. See below.
+        </p>
+
+        <h2 id="passkeys">Passkeys</h2>
+        <p>
+          Openflow ships with full passkey support: register from Profile &rarr; Security,
+          sign in from the login page's <i>Sign in with Passkey</i> button. The browser presents
+          any passkey bound to the relying party (the Openflow apex domain), the user picks,
+          and they're signed in.
+        </p>
+        <p>
+          Discoverable-credential flow is used, so the user doesn't have to type their email
+          first; the passkey carries the identity. Backed by
+          <code>@simplewebauthn/server</code>.
+        </p>
+
+        <h2 id="totp">TOTP 2FA</h2>
+        <p>
+          From Profile &rarr; Security. Scan the QR with your authenticator app
+          (1Password, Authy, the Apple keychain, whatever). On the next sign-in, the password
+          form prompts for a six-digit code; the recovery codes generated at enrollment are the
+          backup if you lose the device.
+        </p>
+        <p>
+          TOTP gates the password sign-in only; passkey sign-in skips the prompt because the
+          passkey is itself a possession factor.
+        </p>
+
+        <h2 id="editor-sso">Editor SSO (the magic-token model)</h2>
+        <p>
+          When you click <i>Launch</i> on an instance, the manager mints a single-use access
+          token (sha256-hashed in Postgres, 1-minute expiry) and returns a URL with
+          <code>?access_token=…</code>. The Node-RED container's <code>settings.js</code>
+          intercepts the token on arrival, validates it against the manager's
+          <code>/auth/validate-token</code> endpoint, and signs you in.
+        </p>
+        <p>
+          To keep you signed in across restarts, the shim immediately swaps the cookie value
+          for the per-instance master token (the long-lived
+          <code>OPENFLOW_MAGIC_TOKEN</code> from the container's env, stable for the instance's
+          lifetime, 30-day cookie). Subsequent requests carry that. The shim also rewrites the
+          <code>access_token</code> in WebSocket upgrade URLs so the
+          <code>/comms</code> reconnect after a restart authenticates cleanly.
+        </p>
+
+        <blockquote>
+          <b>operational note</b>
+          The magic token lives in the container env. Rotating it means recreating the
+          container. The cookie carries the live value, so after a rotation users need to click
+          Launch again to pick up the new token.
+        </blockquote>
+
+        <h2 id="admin">Admin &amp; super admin</h2>
+        <table>
+          <thead><tr><th>role</th><th>granted by</th><th>can</th></tr></thead>
+          <tbody>
+            <tr><td><code>is_admin</code></td><td>another admin, from the Admin tab</td><td>create and edit users, configure platform settings, see the audit log, change templates</td></tr>
+            <tr><td><code>is_super_admin</code></td><td>set directly in Postgres</td><td>everything an admin can, plus inspect any project / any instance regardless of membership</td></tr>
+          </tbody>
+        </table>
+        <p>
+          The super admin bit is deliberately not exposed in the UI. To set it the first time:
+        </p>
+
+<pre><span class="prompt">$</span> psql -d openflow -c <span class="accent">\
+    "UPDATE users SET is_super_admin = true WHERE email='you@example.com'"</span></pre>
+
+        <p>
+          After the first super admin, additional ones can be promoted from the Admin tab.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

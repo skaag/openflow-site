@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI assistant — Openflow</title>
+  <meta name="description" content="The Claude-backed assistant in the Openflow editor toolbar. How it works, how to configure it, how to turn it off." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html" aria-current="page">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#enabling">enabling it</a></li>
+          <li><a href="#what-it-does">what it does</a></li>
+          <li><a href="#streaming">streamed application</a></li>
+          <li><a href="#privacy">privacy &amp; data</a></li>
+          <li><a href="#disabling">turning it off</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / ai assistant</p>
+        <h1>AI assistant</h1>
+        <p class="doc-lede">
+          A Claude-backed assistant lives in the in-editor toolbar. It can answer questions about
+          the active flow, and it can change the flow directly through a single tool call. The
+          model's edits land on the canvas live as it commits to them.
+        </p>
+
+        <h2 id="enabling">Enabling it</h2>
+        <p>
+          Set an Anthropic API key. Two equivalent ways:
+        </p>
+        <ul>
+          <li>Add <code>ANTHROPIC_API_KEY=…</code> to <code>/opt/openflow/.env</code> and restart
+            the manager.</li>
+          <li>Or, as platform admin, paste it into the Settings tab. The DB-stored value
+            overrides the env var; useful for rotating without a manager restart.</li>
+        </ul>
+        <p>
+          The assistant button (a small ✦ icon in the editor's top toolbar) appears once a key is
+          configured. Without a key, the button is hidden.
+        </p>
+
+        <h2 id="what-it-does">What it does</h2>
+        <p>
+          Two things, one tool:
+        </p>
+        <ul>
+          <li>Answers questions about Node-RED and about the active flow tab. The model has the
+            full JSON of the active tab in its context, so it can reason about specific nodes,
+            wires, and configuration.</li>
+          <li>Calls <code>apply_flow_changes</code> to add new nodes, edit existing nodes (props,
+            wires, enable/disable), or delete nodes.</li>
+        </ul>
+        <p>
+          When it calls the tool, the toolbar applies the patch to the live canvas. Nothing is
+          deployed: nodes appear, wires connect, but the change is uncommitted until you click
+          Node-RED's Deploy button. Reverting is a Ctrl-Z away, just like any other edit.
+        </p>
+
+        <h2 id="streaming">Streamed application</h2>
+        <p>
+          The model's <code>add</code> array is streamed: as each new node's JSON is complete in
+          the partial tool input, the toolbar draws it immediately. You see nodes appear one by
+          one as the model commits, rather than a silent pause followed by ten nodes appearing
+          all at once.
+        </p>
+        <p>
+          Placement is anchored off the active canvas: the first new node lands to the right of
+          existing content with a generous gutter, subsequent nodes wrap into a 4-column grid
+          relative to that origin. The next assistant turn re-anchors off whatever the canvas
+          looks like after the previous turn's edits, so two consecutive prompts don't stack on
+          top of each other.
+        </p>
+
+        <h2 id="privacy">Privacy &amp; data</h2>
+        <p>
+          The assistant sends three things to Anthropic on every turn:
+        </p>
+        <ul>
+          <li>The conversation history (user messages + the model's prior replies).</li>
+          <li>The full JSON of the active flow tab, as the <code>editor-context</code> message.</li>
+          <li>The system prompt and the tool schema.</li>
+        </ul>
+        <p>
+          Encrypted credentials in <code>flows_cred.json</code> are <i>not</i> sent. Plaintext
+          values in node configuration (e.g. a non-credential URL) <i>are</i>. If you'd rather
+          not send any of that, leave the key unset.
+        </p>
+        <p>
+          Conversations are stored on the instance in the <code>ai_conversations</code> and
+          <code>ai_messages</code> tables for replay, and the dashboard's AI Chat tab shows the
+          history per instance.
+        </p>
+
+        <h2 id="disabling">Turning it off</h2>
+        <ul>
+          <li>Per platform: clear <code>ANTHROPIC_API_KEY</code> from <code>.env</code> AND the
+            Settings tab, restart. The assistant button disappears.</li>
+          <li>Per instance: there's no current per-instance toggle. If you want one, open a
+            discussion on the repo.</li>
+        </ul>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

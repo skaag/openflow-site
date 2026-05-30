@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Install — Openflow</title>
+  <meta name="description" content="Install Openflow on a single host, via the one-line installer, or on Kubernetes." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html" aria-current="page">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#prereqs">prerequisites</a></li>
+          <li><a href="#compose">docker compose</a></li>
+          <li><a href="#installer">one-line installer</a></li>
+          <li><a href="#k8s">kubernetes</a></li>
+          <li><a href="#first-boot">first boot</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / install</p>
+        <h1>Install</h1>
+        <p class="doc-lede">
+          Three shapes. Pick the one that matches your environment. All three end the same way: a
+          manager running on port 4071 behind nginx, EMQX on 1883/8883, and Postgres holding state.
+        </p>
+
+        <h2 id="prereqs">Prerequisites</h2>
+        <ul>
+          <li>A domain you control. Openflow uses wildcard subdomains for each instance, so you need
+            an A or ALIAS record for both <code>example.com</code> and <code>*.example.com</code>.</li>
+          <li>A wildcard TLS certificate. The Docker Compose deploy includes a Let's Encrypt
+            DNS-01 helper; bring your own DNS API token. The Helm chart expects cert-manager.</li>
+          <li>Linux host with Docker 24+ for single-host shapes. Kubernetes 1.28+ for the cluster shape.</li>
+          <li>Postgres 14+. The Docker Compose includes one; the Helm chart expects an external one.</li>
+        </ul>
+
+        <h2 id="compose">Docker Compose, single host</h2>
+        <p>The reference deploy. One box, Docker, the manager, Postgres, EMQX, nginx, everything in <code>compose.yml</code>.</p>
+
+<pre><span class="prompt">$</span> git clone https://github.com/skaag/openflow
+<span class="prompt">$</span> cd openflow
+<span class="prompt">$</span> cp .env.example .env</pre>
+
+        <p>Edit <code>.env</code>. The minimum keys:</p>
+
+<pre><span class="comment"># public apex domain, no scheme</span>
+ROOT_DOMAIN=example.com
+
+<span class="comment"># the manager builds instance URLs as `subdomain.${MANAGER_URL hostname}`</span>
+MANAGER_URL=https://example.com
+
+<span class="comment"># 64-byte random strings, no quotes</span>
+SESSION_SECRET=<span class="accent">…</span>
+JWT_SECRET=<span class="accent">…</span>
+
+<span class="comment"># optional: enables the in-editor AI assistant</span>
+ANTHROPIC_API_KEY=<span class="accent">…</span></pre>
+
+        <p>Then bring everything up:</p>
+
+<pre><span class="prompt">$</span> docker compose up -d
+<span class="prompt">$</span> docker compose logs -f manager
+<span class="comment"># wait for: "Openflow manager listening on :4071"</span></pre>
+
+        <p>Open <code>https://example.com</code>. The first account you create becomes the platform
+          admin. Create a project, create an instance, click Launch.</p>
+
+        <h2 id="installer">One-line installer (fresh host)</h2>
+        <p>
+          For a brand-new Ubuntu 22.04+ box with nothing on it. Installs Docker, Postgres, nginx,
+          certbot, the manager, and bootstraps the compose stack above.
+        </p>
+
+<pre><span class="prompt">$</span> curl -L openflow.ing/install | sh
+<span class="comment"># interactively asks for:
+#   ROOT_DOMAIN
+#   admin email (for Let's Encrypt + first account)
+#   DNS provider for DNS-01 cert challenge
+# brings the manager up on :443</span></pre>
+
+        <p>
+          The script is committed in the repo as <code>install.sh</code>, vendored without obfuscation.
+          Read it before running if you want.
+        </p>
+
+        <h2 id="k8s">Kubernetes (Helm)</h2>
+        <p>
+          For multi-node clusters. Expects an external Postgres, cert-manager for TLS, and either an
+          ALB ingress (AWS) or nginx-ingress.
+        </p>
+
+<pre><span class="prompt">$</span> helm repo add openflow https://openflow.ing/charts
+<span class="prompt">$</span> helm repo update
+<span class="prompt">$</span> helm install openflow openflow/openflow \
+        --namespace openflow --create-namespace \
+        -f values.yaml</pre>
+
+        <p>Minimum <code>values.yaml</code>:</p>
+
+<pre>rootDomain: example.com
+managerUrl: https://example.com
+
+postgres:
+  external: true
+  url: postgres://openflow:****@db.svc.cluster.local:5432/openflow
+
+emqx:
+  enabled: true
+
+ingress:
+  className: alb
+  certificate: arn:aws:acm:us-west-1:…:certificate/…</pre>
+
+        <p>
+          The chart provisions a manager Deployment, an EMQX StatefulSet, and one Deployment per
+          existing instance. New instances spin up new Deployments on demand. Instance containers run
+          with the same image and resource model as the single-host deploy.
+        </p>
+
+        <h2 id="first-boot">First boot</h2>
+        <p>Once the manager answers on <code>https://&lt;root&gt;/healthz</code>:</p>
+        <ul>
+          <li>Visit <code>https://&lt;root&gt;/</code> in a browser. Create the first user. That user
+            becomes the platform admin automatically.</li>
+          <li>Create a project. Projects own instances; access is granted via project membership.</li>
+          <li>Create an instance. Pick a template (Node-RED 3.x or 4.x). Click Start.</li>
+          <li>Click Launch. The instance opens authenticated. The first time it boots, the entrypoint
+            installs any palette modules you configured, then starts Node-RED on 1880.</li>
+        </ul>
+
+        <p>That is the whole install. Next: <a href="/docs/architecture.html" style="color: var(--copper);">architecture</a>.</p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

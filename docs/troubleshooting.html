@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Troubleshooting — Openflow</title>
+  <meta name="description" content="The Openflow foot-guns, in one place. Symptoms, causes, fixes." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html" aria-current="page">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#webhook-404">webhook 404</a></li>
+          <li><a href="#alias-502">alias 502</a></li>
+          <li><a href="#auth-popup">auth popup</a></li>
+          <li><a href="#nginx-reload">nginx config not picked up</a></li>
+          <li><a href="#alb-health">alb says unhealthy</a></li>
+          <li><a href="#chart-flat">mqtt chart flat</a></li>
+          <li><a href="#client-domain">dashboard shows wrong domain</a></li>
+          <li><a href="#schema-drift">schema drift on devbox</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / troubleshooting</p>
+        <h1>Troubleshooting</h1>
+        <p class="doc-lede">
+          Real foot-guns, in one page, written in the form symptom &rarr; cause &rarr; fix. If
+          you spend ten minutes on a problem and don't find it here, open a discussion on the
+          repo so we can add it.
+        </p>
+
+        <h2 id="webhook-404">Webhook to /postback or /webhooks returns 404 "Cannot POST"</h2>
+        <p>
+          <b>Symptom.</b> An external caller (Retool, Salesforce, a partner service) POSTs to
+          <code>https://&lt;sub&gt;.example.com/postback/success</code> and gets back a 404 from
+          Node-RED with the body <code>Cannot POST /postback/success</code>.
+        </p>
+        <p>
+          <b>Cause.</b> Node-RED's <code>httpNodeRoot</code> is set to <code>/api</code> in
+          Openflow's <code>settings.js</code>, so HTTP In nodes mount under
+          <code>/api/&lt;path&gt;</code>, not <code>/&lt;path&gt;</code>.
+        </p>
+        <p>
+          <b>Fix.</b> Either point the caller at <code>/api/postback/success</code>, or rely on
+          the nginx fallback that's already in place: the subdomain server has a 404 error_page
+          that retries the request with the <code>/api/</code> prefix, so the bare path works
+          too. If that fallback isn't in your nginx config (older installs), add it &mdash; or
+          have the caller use the prefixed form.
+        </p>
+
+        <h2 id="alias-502">Adding a subdomain alias and immediately hitting it returns 502</h2>
+        <p>
+          <b>Symptom.</b> You add an alias <code>old-name</code> from the Danger Zone tab, the
+          dashboard says <i>Alias added</i>. You open <code>https://old-name.example.com/</code>
+          and nginx returns 502.
+        </p>
+        <p>
+          <b>Cause.</b> Docker network aliases are pinned at container-create time, so the alias
+          isn't attached to the running container. The dashboard's response includes
+          <code>restartNeeded: true</code> for exactly this reason, and the toast says so.
+        </p>
+        <p>
+          <b>Fix.</b> Restart the instance. The container is recreated with the alias attached.
+          Hitting the alias URL after that works.
+        </p>
+
+        <h2 id="auth-popup">Node-RED shows an auth popup after an instance restart</h2>
+        <p>
+          <b>Symptom.</b> You restart an instance (or it restarts itself). The editor was open;
+          a few seconds later the Node-RED login popup appears with no user interaction.
+        </p>
+        <p>
+          <b>Cause.</b> The editor's WebSocket reconnect carries a stale Node-RED-issued session
+          token (NR's in-memory token cache is wiped on restart, so the token doesn't validate).
+        </p>
+        <p>
+          <b>Fix.</b> Already shipped in <code>settings.js</code>: the
+          <code>httpAdminMiddleware</code> rewrites the Authorization header AND the
+          <code>?access_token=</code> query parameter in the URL to the per-instance master token
+          on every request. WebSocket auth picks up the master token and authenticates cleanly.
+          If you see this on a custom build, make sure your <code>settings.js</code> has the URL
+          rewrite branch and not just the header rewrite.
+        </p>
+
+        <h2 id="nginx-reload">Edits to nginx.conf don't take effect after <code>nginx -s reload</code></h2>
+        <p>
+          <b>Symptom.</b> You change the host-side <code>nginx.&lt;root&gt;.conf</code>, send a
+          reload to the <code>openflow-nginx</code> container, and the running config doesn't
+          reflect your edit.
+        </p>
+        <p>
+          <b>Cause.</b> The conf is mounted into the container via a single-file bind mount.
+          <code>sed -i</code> (and any editor that writes by rename) creates a new file at the
+          same path. The container keeps reading the old inode.
+        </p>
+        <p>
+          <b>Fix.</b> Restart the container, don't reload:
+        </p>
+
+<pre><span class="prompt">$</span> docker restart openflow-nginx</pre>
+
+        <h2 id="alb-health">AWS ALB reports the manager as unhealthy with HTTP 400</h2>
+        <p>
+          <b>Symptom.</b> Target group describe-target-health shows the target as
+          <code>unhealthy</code> with description <i>Health checks failed with these codes:
+          [400]</i>. The site still works externally, because all-targets-unhealthy is
+          fail-open.
+        </p>
+        <p>
+          <b>Cause.</b> The ALB is health-checking the target with HTTP on a TLS-only port. nginx
+          replies with HTTP 400 <i>"Plain HTTP request sent to HTTPS port"</i>.
+        </p>
+        <p>
+          <b>Fix.</b> Set the target group's <code>HealthCheckProtocol=HTTPS</code> and
+          <code>HealthCheckPath=/healthz</code>. Tune the thresholds while you're at it
+          (interval 10s, timeout 5s, healthy 2, unhealthy 3 is a reasonable default). Make sure
+          the subdomain nginx block has <code>default_server</code> so the SNI-less ALB probe
+          lands on the manager rather than falling through to the wildcard subdomain block.
+        </p>
+
+        <h2 id="chart-flat">MQTT Broker Traffic chart is flat with tens of MB of "traffic"</h2>
+        <p>
+          <b>Symptom.</b> Dashboard's broker chart shows <code>Messages / min: 0</code> but
+          <code>Traffic (1h): 47 MB</code>. The line graph is pinned at zero.
+        </p>
+        <p>
+          <b>Cause.</b> Some MQTT client is hammering the broker with failing CONNECTs.
+          <code>messages.received</code> is zero (no PUBLISH packets) but
+          <code>bytes.received</code> ticks up from the CONNECT-CONNACK churn. Most often this
+          is a notifier or publisher with a wrong username/password.
+        </p>
+        <p>
+          <b>Fix.</b> Look at <code>packets.connack.auth_error</code> against
+          <code>packets.connect.received</code> on the EMQX metrics endpoint. If they match
+          1:1, you have an auth loop. Fix the credentials or kill the offending client.
+        </p>
+
+        <h2 id="client-domain">Dashboard shows <code>&lt;sub&gt;.openflow.ing</code> instead of the real domain</h2>
+        <p>
+          <b>Symptom.</b> Your <code>ROOT_DOMAIN</code> is <code>example.com</code>, but instance
+          cards show <code>integration.openflow.ing</code> in the URL preview.
+        </p>
+        <p>
+          <b>Cause.</b> The client bundle was built without <code>VITE_ROOT_DOMAIN</code> baked
+          in, and the runtime fallback (current behavior: <code>window.location.hostname</code>)
+          isn't picking up the right value &mdash; usually because the SPA is being served from a
+          different domain than the apex.
+        </p>
+        <p>
+          <b>Fix.</b> Rebuild the client. Either set <code>VITE_ROOT_DOMAIN</code> explicitly
+          before <code>npm run build</code>, or make sure the SPA is served from the apex
+          domain. The runtime fallback only works when those match.
+        </p>
+
+        <h2 id="schema-drift">Drizzle says "permission denied" when running migrations on a non-primary box</h2>
+        <p>
+          <b>Symptom.</b> <code>npm run db:push</code> works on one box and fails on another with
+          a Postgres permission error.
+        </p>
+        <p>
+          <b>Cause.</b> The app role differs per box. If a previous deploy created tables by
+          running raw DDL as <code>postgres</code> (superuser), the tables ended up owned by
+          <code>postgres</code>, but the runtime app user on that box doesn't have rights.
+        </p>
+        <p>
+          <b>Fix.</b> Either always run schema changes through Drizzle (<code>npm run db:push</code>
+          connects as the app role), or wrap raw DDL with
+          <code>ALTER TABLE … OWNER TO &lt;app role&gt;</code>. Recoverable from SQL via
+          <code>SELECT tableowner FROM pg_tables WHERE tablename = '…'</code>.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

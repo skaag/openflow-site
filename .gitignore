@@ -1,0 +1,36 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+
+# Windows
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+.fleet/
+*.swp
+*.swo
+*.sublime-*
+
+# Backup artifacts from sed / scripts
+*.bak
+*.orig
+*.tmp
+
+# Local node tooling, if anyone adds a build later
+node_modules/
+dist/
+.npm/
+.cache/
+
+# Local previews / scratch
+mocks/
+scratch/
+TODO.md

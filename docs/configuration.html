@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Configuration — Openflow</title>
+  <meta name="description" content="Openflow configuration reference: env vars, .env file, what applies where." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html" aria-current="page">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#env">environment variables</a></li>
+          <li><a href="#manager">manager keys</a></li>
+          <li><a href="#instance">per-instance keys</a></li>
+          <li><a href="#secrets">secrets</a></li>
+          <li><a href="#reload">applying changes</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / configuration</p>
+        <h1>Configuration</h1>
+        <p class="doc-lede">
+          Openflow reads its configuration from a single <code>.env</code> file at
+          <code>/opt/openflow/.env</code>. The manager reads all of it; instance containers receive
+          only the subset they need, injected as environment variables at create time.
+        </p>
+
+        <h2 id="env">The .env file</h2>
+        <p>
+          The format is the conventional one: <code>KEY=value</code> per line, no shell quoting
+          around values, comments with <code>#</code>. Values containing spaces are passed through
+          as-is. <code>.env.example</code> in the repository is the canonical reference; copy it and
+          fill in the blanks.
+        </p>
+
+        <h2 id="manager">Manager keys</h2>
+        <p>Read once at startup. Changing any of these requires a manager restart.</p>
+
+        <table>
+          <thead><tr><th>key</th><th>default</th><th>purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>DATABASE_URL</code></td><td class="dim">required</td><td>Postgres connection string</td></tr>
+            <tr><td><code>ROOT_DOMAIN</code></td><td class="dim">required</td><td>apex domain, e.g. <code>example.com</code></td></tr>
+            <tr><td><code>MANAGER_URL</code></td><td class="dim">required</td><td>full URL the manager is served at; instance URLs derive from this</td></tr>
+            <tr><td><code>SESSION_SECRET</code></td><td class="dim">required</td><td>64-byte random; signs session cookies</td></tr>
+            <tr><td><code>JWT_SECRET</code></td><td class="dim">required</td><td>64-byte random; signs instance capability tokens</td></tr>
+            <tr><td><code>PORT</code></td><td>4071</td><td>HTTP listener port</td></tr>
+            <tr><td><code>NODE_ENV</code></td><td>production</td><td>set to <code>development</code> for the dev-login route</td></tr>
+            <tr><td><code>DATA_PATH</code></td><td>./data</td><td>where instance <code>/data</code> bind mounts live on the host</td></tr>
+            <tr><td><code>BACKUP_PATH</code></td><td>./data/backups</td><td>where scheduled backup tarballs land</td></tr>
+            <tr><td><code>PORT_RANGE_START</code></td><td>10000</td><td>first host port handed out to instance containers</td></tr>
+            <tr><td><code>PORT_RANGE_END</code></td><td>11000</td><td>last host port</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Optional integrations</h3>
+        <table>
+          <tbody>
+            <tr><td><code>ANTHROPIC_API_KEY</code></td><td class="dim">unset</td><td>enables the in-editor AI assistant</td></tr>
+            <tr><td><code>AUDIT_SUMMARY_ENABLED</code></td><td>false</td><td>enables LLM-summarized audit log prose</td></tr>
+            <tr><td><code>AUDIT_SUMMARY_MODEL</code></td><td>claude-haiku-4-5</td><td>model used by the audit summarizer</td></tr>
+            <tr><td><code>AUDIT_SUMMARY_DAILY_TOKEN_BUDGET</code></td><td>2000000</td><td>safety budget for the summarizer</td></tr>
+            <tr><td><code>GOOGLE_OAUTH_CLIENT_ID</code></td><td class="dim">unset</td><td>enables Google sign-in</td></tr>
+            <tr><td><code>GOOGLE_OAUTH_CLIENT_SECRET</code></td><td class="dim">unset</td><td>paired with the above</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="instance">Per-instance keys</h2>
+        <p>
+          Some values aren't read from <code>.env</code> at all but live on the <code>instances</code>
+          row in Postgres, set through the dashboard's instance settings. They're injected into the
+          container at create time, prefixed with <code>OPENFLOW_</code>.
+        </p>
+
+        <table>
+          <thead><tr><th>injected as</th><th>source</th></tr></thead>
+          <tbody>
+            <tr><td><code>OPENFLOW_INSTANCE_ID</code></td><td>the instance row id</td></tr>
+            <tr><td><code>OPENFLOW_SUBDOMAIN</code></td><td>the instance's subdomain slug</td></tr>
+            <tr><td><code>OPENFLOW_AUTH_URL</code></td><td>derived from <code>MANAGER_URL</code></td></tr>
+            <tr><td><code>OPENFLOW_MAGIC_TOKEN</code></td><td>per-instance master token, generated at create</td></tr>
+            <tr><td><code>OPENFLOW_MQTT_HOST</code> / <code>_PORT</code></td><td>the shared EMQX broker</td></tr>
+            <tr><td><code>OPENFLOW_MQTT_USERNAME</code> / <code>_PASSWORD</code></td><td>per-instance credentials, auto-provisioned</td></tr>
+            <tr><td><code>OPENFLOW_MQTT_TOPIC_PREFIX</code></td><td>project mountpoint, e.g. <code>openflow/&lt;projectId&gt;/</code></td></tr>
+            <tr><td><code>OPENFLOW_CREDENTIAL_SECRET</code></td><td>only set on migrated instances, decrypts their <code>flows_cred.json</code></td></tr>
+            <tr><td><code>OPENFLOW_PALETTE</code></td><td>space-separated npm specs the entrypoint installs before start</td></tr>
+          </tbody>
+        </table>
+
+        <h3>User-defined env vars</h3>
+        <p>
+          Per-instance, set through the dashboard. The container receives them verbatim. Reserved
+          prefixes (<code>OPENFLOW_</code>, <code>PATH</code>, <code>HOME</code>, <code>TZ</code>,
+          <code>NODE_PATH</code>) are silently filtered to prevent shadowing platform configuration.
+        </p>
+
+        <h2 id="secrets">Secrets</h2>
+        <ul>
+          <li><code>SESSION_SECRET</code> and <code>JWT_SECRET</code> should be 64 raw bytes each,
+            generated once at install. Rotating either of them invalidates all sessions and all
+            in-flight instance capability tokens. Plan for it.</li>
+          <li><code>ANTHROPIC_API_KEY</code> can be set in the manager <code>.env</code> or via the
+            admin Settings tab. The Settings tab overrides the env var when both are set.</li>
+          <li>Database credentials are part of <code>DATABASE_URL</code>. The manager doesn't accept
+            them as separate keys.</li>
+        </ul>
+
+        <h2 id="reload">Applying changes</h2>
+        <ul>
+          <li>Manager-level keys take effect on the next process start: <code>systemctl restart openflow</code></li>
+          <li>Per-instance keys (palette, user env vars, resource limits) take effect on the next
+            container start. The dashboard surfaces a "Restart needed" indicator after edits that
+            require it.</li>
+          <li>Some keys (e.g. <code>ROOT_DOMAIN</code> change) also require a client rebuild AND a
+            wildcard cert that covers both the apex and <code>*.&lt;new-root&gt;</code>. See
+            <a href="/docs/install.html" style="color: var(--copper);">install</a> for the cert dance.</li>
+        </ul>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

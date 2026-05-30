@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MQTT — Openflow</title>
+  <meta name="description" content="The Openflow MQTT broker: EMQX, per-project mountpoints, connecting external clients." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html" aria-current="page">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#what">what's included</a></li>
+          <li><a href="#auth">auth flow</a></li>
+          <li><a href="#mountpoints">mountpoints</a></li>
+          <li><a href="#external">external clients</a></li>
+          <li><a href="#ports">ports &amp; tls</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / mqtt</p>
+        <h1>MQTT</h1>
+        <p class="doc-lede">
+          A single shared EMQX broker, automatically provisioned with one user per instance, with
+          per-project topic isolation. No additional configuration to use it from a flow; for
+          external callers, see below.
+        </p>
+
+        <h2 id="what">What's included</h2>
+        <p>
+          On first manager startup, <code>BrokerService.ensureBroker()</code> generates an
+          <code>emqx.conf</code>, writes it to <code>data/emqx/emqx-&lt;hash&gt;.conf</code>, and
+          creates the <code>openflow-emqx</code> container on the
+          <code>openflow-network</code> bridge. Containers reach the broker by hostname;
+          external clients reach it on the host's published ports.
+        </p>
+        <p>
+          Every instance gets a username/password pair generated at create time. The credentials
+          are stored on the <code>instances</code> row and injected into the container as
+          <code>OPENFLOW_MQTT_USERNAME</code> / <code>OPENFLOW_MQTT_PASSWORD</code>, so MQTT In
+          and MQTT Out nodes pick them up via env-var substitution.
+        </p>
+
+        <h2 id="auth">Auth flow</h2>
+        <p>
+          EMQX delegates every CONNECT to the manager. On startup, the broker's
+          authentication chain has a single source:
+        </p>
+
+<pre>{
+  "mechanism": "password_based",
+  "backend": "http",
+  "method": "post",
+  "url": "http://host.docker.internal:4071/mqtt/auth"
+}</pre>
+
+        <p>
+          The manager's <code>/mqtt/auth</code> route looks the username up in the
+          <code>instances</code> table, compares the password, and returns either
+          <code>{ result: 'deny' }</code> or:
+        </p>
+
+<pre>{
+  "result": "allow",
+  "is_superuser": false,
+  "client_attrs": {
+    "tenant": "openflow/&lt;projectId&gt;/"
+  },
+  "acl": [
+    { "permission": "allow", "action": "all", "topic": "#" },
+    { "permission": "allow", "action": "all", "topic": "$share/#" }
+  ]
+}</pre>
+
+        <p>
+          <code>client_attrs.tenant</code> is the mountpoint EMQX uses for the connection.
+          Topics published or subscribed under any name are silently prefixed with that string
+          on the broker side. Two clients in the same project share a mountpoint and see each
+          other's traffic; two clients in different projects do not.
+        </p>
+
+        <h2 id="mountpoints">Mountpoints, not ACLs</h2>
+        <p>
+          Tenant isolation in Openflow is enforced by mountpoint, not by ACL. The ACL returned
+          to EMQX is deliberately permissive (<code>topic: "#"</code>) because the mountpoint
+          ahead of it makes that scope project-local. This means flows can use flat topic names
+          (<code>sensors/temperature</code>) without thinking about prefixes, and migrating a
+          legacy MQTT flow into Openflow doesn't require rewriting topic strings.
+        </p>
+
+        <h2 id="external">Connecting external clients</h2>
+        <p>
+          The instance settings page surfaces an MQTT credentials block: hostname (apex or
+          per-instance, depending on your DNS), port, username, password, and the topic prefix
+          the instance is bound to. Use these exactly for any external client (a service, an
+          IoT device, a bridge).
+        </p>
+
+        <h3>Notifier pattern</h3>
+        <p>
+          A common pattern is a small Python or Node service that listens to Postgres NOTIFY
+          and publishes to MQTT for the flows to react to. Three things to get right:
+        </p>
+        <ul>
+          <li>Use the instance's username and password (or create a dedicated notifier user
+            scoped to a project).</li>
+          <li>Topics will be silently prefixed with that project's mountpoint, so flows
+            subscribing to <code>db/update/#</code> will see what your notifier publishes to
+            <code>db/update/&lt;table&gt;</code>.</li>
+          <li>If you're using <code>paho-mqtt 2.x</code> in Python, call
+            <code>loop_start()</code> and
+            <code>info.wait_for_publish(timeout=...)</code> around each publish. Without that,
+            the network thread never drives the handshake and publishes silently fail.</li>
+        </ul>
+
+        <h2 id="ports">Ports &amp; TLS</h2>
+        <table>
+          <thead><tr><th>port</th><th>protocol</th><th>use</th></tr></thead>
+          <tbody>
+            <tr><td>1883</td><td>plain MQTT</td><td>in-cluster / behind a private network</td></tr>
+            <tr><td>8883</td><td>MQTT over TLS</td><td>external clients, internet-facing</td></tr>
+            <tr><td>8083</td><td>MQTT over WebSocket</td><td>browser-side clients</td></tr>
+            <tr><td>8084</td><td>MQTT over WSS</td><td>browser-side, TLS-terminated at nginx</td></tr>
+            <tr><td>18083</td><td>EMQX dashboard</td><td>bound to 127.0.0.1 only; tunnel to reach</td></tr>
+          </tbody>
+        </table>
+        <p>
+          TLS is terminated by the broker container directly on 8883 and 8084 using the
+          wildcard cert mounted into the broker.
+        </p>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

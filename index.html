@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Openflow — the Node-RED platform you can actually run</title>
+  <meta name="description" content="Openflow is an open, self-hosted Node-RED platform. One isolated container per instance, magic-token SSO, MQTT included, an AI assistant in the toolbar. Apache-2.0." />
+  <meta name="theme-color" content="#2c2520" />
+
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+
+  <!-- OpenGraph / Twitter — short, honest, no marketing puff. -->
+  <meta property="og:title" content="Openflow — Node-RED, hosted properly." />
+  <meta property="og:description" content="Open-source, self-hosted, multi-tenant Node-RED platform. One container per instance. MQTT included. Apache-2.0." />
+  <meta property="og:url" content="https://openflow.ing/" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- ── Nav ────────────────────────────────────────────────── -->
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <!-- ── Hero ───────────────────────────────────────────────── -->
+    <p class="banner"><b>// open-source · self-hosted · apache-2.0 · v0.4</b></p>
+
+    <h1 class="hero">
+      Node-RED, hosted <span class="copper">properly<span class="punct">.</span></span>
+    </h1>
+
+    <p class="lede">
+      <strong>Openflow</strong> is a multi-tenant Node-RED platform you run
+      yourself. One Docker container per instance. One subdomain per instance.
+      Magic-token SSO, MQTT included, an AI assistant in the toolbar. No
+      vendor lock, no per-seat tax. Yours to keep.
+    </p>
+
+    <div class="cta-row">
+      <a href="https://github.com/skaag/openflow" class="btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.7 1.2 3.4.9.1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2 1-.3 2-.4 3-.4s2 .1 3 .4c2.3-1.6 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.5C20.2 21.4 23.5 17.1 23.5 12 23.5 5.7 18.3.5 12 .5z"/></svg>
+        Star on GitHub
+      </a>
+      <div class="install">
+        <span class="prompt">$</span>
+        <span id="install-cmd">curl -L openflow.ing/install | sh</span>
+        <button data-copy="curl -L openflow.ing/install | sh" title="Copy install command">copy</button>
+      </div>
+      <a href="/docs/" class="btn-ghost">
+        read the docs
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+    </div>
+
+    <!-- The status panel IS the hero. -->
+    <div class="status" aria-label="Example openflow list output">
+      <div class="status-label">
+        <span>$ openflow list</span>
+        <span class="pulse">live</span>
+      </div>
+      <div class="status-rows">
+        <span class="h">name</span>
+        <span class="h">status</span>
+        <span class="h">memory</span>
+        <span class="h">project</span>
+        <span class="h">uptime</span>
+
+        <span class="name">wfengine</span>
+        <span class="ok">running</span>
+        <span>2.0 GB</span>
+        <span class="dim">integrations</span>
+        <span class="dim">14d 02:31</span>
+
+        <span class="name">integrations</span>
+        <span class="ok">running</span>
+        <span>1.2 GB</span>
+        <span class="dim">integrations</span>
+        <span class="dim">14d 02:30</span>
+
+        <span class="name">sandbox-dev</span>
+        <span class="dim">stopped</span>
+        <span class="dim">—</span>
+        <span class="dim">dev</span>
+        <span class="dim">—</span>
+
+        <span class="name">archive</span>
+        <span class="ok">running</span>
+        <span>512 MB</span>
+        <span class="dim">archive</span>
+        <span class="dim">6d 18:09</span>
+      </div>
+    </div>
+
+    <!-- ── Differentiators ────────────────────────────────────── -->
+    <section class="section" id="why">
+      <div class="section-head">
+        <span class="frame">[ 01 ]</span>
+        <h2>what makes it different</h2>
+      </div>
+
+      <div class="diff-list">
+
+        <div class="diff-item">
+          <span class="ix">01 / isolation</span>
+          <h3>One container per instance, always.</h3>
+          <p>
+            Other Node-RED platforms run a shared editor and proxy tenants
+            into it. Openflow runs one Docker container per instance, named
+            <code>nodered-&lt;subdomain&gt;</code>, on its own network alias
+            with its own <code>/data</code> volume.
+          </p>
+          <p>
+            Crashes don't cascade. Memory limits are enforced. A misbehaving
+            flow can only break itself.
+          </p>
+        </div>
+
+        <div class="diff-item">
+          <span class="ix">02 / authentication</span>
+          <h3>Magic-token SSO, no Node-RED passwords.</h3>
+          <p>
+            Sign into Openflow once. Click Launch on any instance. The manager
+            mints a single-use token, the editor opens authenticated, and
+            subsequent sessions ride a long-lived per-instance master token
+            in an <code>HttpOnly</code> cookie. Browser-restart safe.
+          </p>
+        </div>
+
+        <div class="diff-item">
+          <span class="ix">03 / broker</span>
+          <h3>EMQX included, namespaced per project.</h3>
+          <p>
+            Every instance gets <code>OPENFLOW_MQTT_*</code> environment
+            variables wired to a shared EMQX broker. Topics are mountpoint-
+            prefixed by project, so two tenants cannot read each other's
+            traffic even when the topic strings look identical.
+          </p>
+        </div>
+
+        <div class="diff-item">
+          <span class="ix">04 / assistant</span>
+          <h3>An AI helper in the editor toolbar.</h3>
+          <p>
+            A Claude-backed assistant sits next to your flows. It reads the
+            active flow, calls one tool to add, rewire, or delete nodes, and
+            draws each node as the model commits to it. Not one silent dump
+            at the end.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── How it works ──────────────────────────────────────── -->
+    <section class="section" id="how">
+      <div class="section-head">
+        <span class="frame">[ 02 ]</span>
+        <h2>how it works</h2>
+      </div>
+      <p class="section-intro">
+        From the request landing at nginx to the user editing a flow, here's
+        the full path. Nothing exotic, on purpose.
+      </p>
+
+      <div class="flow">
+
+        <div class="flow-step">
+          <span class="ix">REQUEST</span>
+          <div>
+            <h3>Wildcard subdomain hits nginx</h3>
+            <p>
+              <code>wfengine.example.com</code> resolves to the box. Nginx
+              terminates TLS with a wildcard cert.
+            </p>
+          </div>
+          <div class="flow-detail">
+            <span class="arrow">→</span> server_name <b>~^([^.]+).example.com$</b><br />
+            <span class="arrow">→</span> proxy_pass to <b>nodered-$subdomain:1880</b>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <span class="ix">ROUTE</span>
+          <div>
+            <h3>Docker DNS resolves to the right container</h3>
+            <p>
+              Each instance runs as <code>nodered-&lt;subdomain&gt;</code> on
+              the <code>openflow-network</code> bridge, with any alias slugs
+              attached as additional network aliases.
+            </p>
+          </div>
+          <div class="flow-detail">
+            <span class="arrow">→</span> docker bridge: <b>openflow-network</b><br />
+            <span class="arrow">→</span> aliases: <b>nodered-wfengine, nodered-integrations</b>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <span class="ix">AUTH</span>
+          <div>
+            <h3>Node-RED checks the magic token</h3>
+            <p>
+              The editor's settings.js intercepts the launch token and
+              promotes the per-instance master token into a long-lived
+              cookie. Restarts keep the user signed in.
+            </p>
+          </div>
+          <div class="flow-detail">
+            <span class="arrow">→</span> tokens() <b>resolves MAGIC</b> in memory<br />
+            <span class="arrow">→</span> cookie: <b>openflow_token=MAGIC; 30d</b>
+          </div>
+        </div>
+
+        <div class="flow-step">
+          <span class="ix">DATA</span>
+          <div>
+            <h3>The flow uses MQTT and Postgres like any other Node-RED</h3>
+            <p>
+              MQTT nodes are pre-wired to the shared EMQX broker. Project
+              topic mountpoints isolate tenants. Snapshots and backups happen
+              on a schedule from the manager.
+            </p>
+          </div>
+          <div class="flow-detail">
+            <span class="arrow">→</span> EMQX mountpoint: <b>ff/&lt;projectId&gt;/</b><br />
+            <span class="arrow">→</span> backups: <b>nightly tar.gz of /data</b>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Install ───────────────────────────────────────────── -->
+    <section class="section" id="install">
+      <div class="section-head">
+        <span class="frame">[ 03 ]</span>
+        <h2>get it running</h2>
+      </div>
+      <p class="section-intro">
+        Pick the shape that matches your infrastructure. The reference deploy
+        is a single host running Docker, Postgres, and the manager.
+      </p>
+
+      <div class="install-grid">
+
+        <div class="install-tile">
+          <span class="ix">RECOMMENDED</span>
+          <h4>Single host (Docker Compose)</h4>
+          <p>One box, Docker, Postgres, the manager, nginx. Reference deploy.</p>
+<pre><span class="prompt">$</span> git clone github.com/skaag/openflow
+<span class="prompt">$</span> cd openflow &amp;&amp; cp .env.example .env
+<span class="comment"># edit .env: ROOT_DOMAIN, SESSION_SECRET</span>
+<span class="prompt">$</span> docker compose up -d</pre>
+        </div>
+
+        <div class="install-tile">
+          <span class="ix">FAST</span>
+          <h4>One-line install</h4>
+          <p>Curl-pipe-sh for a fresh Ubuntu host. Installs Docker, Postgres, nginx, the manager.</p>
+<pre><span class="prompt">$</span> curl -L openflow.ing/install | sh
+<span class="comment"># asks for: ROOT_DOMAIN, admin email
+# brings up the manager on port 80/443</span></pre>
+        </div>
+
+        <div class="install-tile">
+          <span class="ix">CLUSTER</span>
+          <h4>Kubernetes (Helm)</h4>
+          <p>For multi-node clusters. Postgres external. ALB or ingress in front.</p>
+<pre><span class="prompt">$</span> helm repo add openflow \
+<span class="comment">    </span>https://openflow.ing/charts
+<span class="prompt">$</span> helm install openflow openflow/openflow \
+<span class="comment">    </span>-f values.yaml</pre>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Built on ──────────────────────────────────────────── -->
+    <section class="section" id="built-on">
+      <div class="section-head">
+        <span class="frame">[ 04 ]</span>
+        <h2>built on</h2>
+      </div>
+      <p class="section-intro">
+        Openflow doesn't reinvent any of the hard parts. It wires together
+        the projects that already solve them, gives them a UI, and stays out
+        of the way.
+      </p>
+
+      <div class="credits">
+        <a class="credit" href="https://nodered.org" rel="noopener">
+          <b>Node-RED</b>
+          <span>The flow editor itself. We host versions 3.x and 4.x as user-supplied images.</span>
+        </a>
+        <a class="credit" href="https://www.emqx.io" rel="noopener">
+          <b>EMQX</b>
+          <span>Shared MQTT broker. Per-tenant mountpoints, HTTP auth back to the manager.</span>
+        </a>
+        <a class="credit" href="https://fastify.dev" rel="noopener">
+          <b>Fastify</b>
+          <span>The manager's HTTP layer. Sessions, routes, hooks, the works.</span>
+        </a>
+        <a class="credit" href="https://www.postgresql.org" rel="noopener">
+          <b>Postgres</b>
+          <span>State of record. Drizzle ORM for the schema, native Postgres for the storage.</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ── Final CTA strip ──────────────────────────────────── -->
+    <section class="section" id="end" style="margin-top: var(--rhythm-2xl); padding-top: var(--rhythm-md); border-top: 1px solid var(--iron-3);">
+      <p class="banner" style="margin-top: 0;"><b>// ready to run it?</b></p>
+      <h2 style="font-family: var(--mono); font-weight: 600; color: var(--highlight); font-size: 28px; letter-spacing: -0.015em; margin: 16px 0 24px; max-width: 24ch;">
+        Take an evening, give it the box, see if it earns its keep.
+      </h2>
+      <div class="cta-row" style="margin-top: 0;">
+        <a href="https://github.com/skaag/openflow" class="btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.7 1.2 3.4.9.1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2 1-.3 2-.4 3-.4s2 .1 3 .4c2.3-1.6 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.5C20.2 21.4 23.5 17.1 23.5 12 23.5 5.7 18.3.5 12 .5z"/></svg>
+          Star on GitHub
+        </a>
+        <a href="/docs/install.html" class="btn-ghost">
+          install guide
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- ── Footer ─────────────────────────────────────────────── -->
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

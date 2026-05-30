@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Backups &amp; snapshots — Openflow</title>
+  <meta name="description" content="The Openflow backup model: two separate concepts, snapshots and backups, kept separate on purpose." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+<body>
+  <div class="wrap">
+
+    <nav class="top">
+      <a class="brand" href="/">
+        <span class="brand-prompt">~/openflow $</span>
+        <span class="brand-name">openflow<span class="brand-cursor"></span></span>
+      </a>
+      <ul>
+        <li><a href="/docs/" aria-current="page">docs</a></li>
+        <li><a href="https://github.com/skaag/openflow">source</a></li>
+        <li><a href="https://github.com/skaag/openflow/discussions">discussions</a></li>
+        <li class="star"><a href="https://github.com/skaag/openflow">★ github</a></li>
+      </ul>
+    </nav>
+
+    <div class="doc">
+
+      <aside class="doc-toc">
+        <div class="toc-section">getting started</div>
+        <ul>
+          <li><a href="/docs/">overview</a></li>
+          <li><a href="/docs/install.html">install</a></li>
+          <li><a href="/docs/configuration.html">configuration</a></li>
+        </ul>
+        <div class="toc-section">using it</div>
+        <ul>
+          <li><a href="/docs/projects.html">projects</a></li>
+          <li><a href="/docs/instances.html">instances</a></li>
+          <li><a href="/docs/backups.html" aria-current="page">backups &amp; snapshots</a></li>
+          <li><a href="/docs/authentication.html">authentication</a></li>
+        </ul>
+        <div class="toc-section">integrations</div>
+        <ul>
+          <li><a href="/docs/mqtt.html">mqtt</a></li>
+          <li><a href="/docs/ai-assistant.html">ai assistant</a></li>
+        </ul>
+        <div class="toc-section">reference</div>
+        <ul>
+          <li><a href="/docs/architecture.html">architecture</a></li>
+          <li><a href="/docs/troubleshooting.html">troubleshooting</a></li>
+        </ul>
+                <div class="toc-section">on this page</div>
+        <ul>
+          <li><a href="#two">two concepts</a></li>
+          <li><a href="#snapshots">snapshots</a></li>
+          <li><a href="#backups-section">backups</a></li>
+          <li><a href="#restore">restoring</a></li>
+          <li><a href="#retention">retention</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-body">
+        <p class="eyebrow">// docs / backups &amp; snapshots</p>
+        <h1>Backups &amp; snapshots</h1>
+        <p class="doc-lede">
+          Openflow has two separate concepts for saving an instance's state: <b>snapshots</b> and
+          <b>backups</b>. They're kept separate because they solve different problems.
+        </p>
+
+        <h2 id="two">Two concepts</h2>
+
+        <table>
+          <thead><tr><th></th><th>snapshot</th><th>backup</th></tr></thead>
+          <tbody>
+            <tr><td>contains</td><td><code>flows.json</code> + encrypted credentials</td><td>tar.gz of the whole <code>/data</code> directory</td></tr>
+            <tr><td>typical size</td><td>kilobytes</td><td>megabytes to gigabytes</td></tr>
+            <tr><td>purpose</td><td>promote a flow between instances or projects</td><td>disaster recovery</td></tr>
+            <tr><td>cadence</td><td>on demand, from the editor toolbar or dashboard</td><td>nightly cron, configurable per instance</td></tr>
+            <tr><td>restore is</td><td>fast (seconds), stops + rewrites flows, restarts</td><td>slower, stops + untars the archive over <code>/data</code>, restarts</td></tr>
+            <tr><td>UI location</td><td>"Take snapshot" in the editor toolbar; Backups tab dropdown</td><td>Backups tab in the dashboard</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="snapshots">Snapshots</h2>
+        <p>
+          A snapshot is a serialized view of the flow itself. The intent is to be the unit you
+          promote across environments: take a snapshot in <code>dev</code>, restore it into
+          <code>staging</code>, observe, restore it into <code>prod</code>. The data is small
+          enough to keep in Postgres rather than as files on disk.
+        </p>
+        <p>
+          Snapshots are stored on the <code>snapshots</code> table with the flow JSON, the encrypted
+          credentials, the credential-decrypt secret needed to read them back, and the node count.
+          They're not tied to a particular instance after capture; you can apply them to any
+          instance.
+        </p>
+
+        <h3>From the editor toolbar</h3>
+        <p>
+          The toolbar at the top of the Node-RED editor has a Snapshot button and a dropdown caret.
+          Click the button to capture the active flow. Click the caret to see the last 10
+          snapshots; click any one to roll back to it. Restoring stops the instance, rewrites the
+          flow files, and starts it again, so the editor disconnects for a few seconds.
+        </p>
+
+        <h3>From the dashboard</h3>
+        <p>
+          The instance's Backups tab also lists snapshots. From there you can capture from outside
+          the editor, and you can apply a snapshot from one instance to another (for promotion
+          across instances or projects).
+        </p>
+
+        <h2 id="backups-section">Backups</h2>
+        <p>
+          A backup is a <code>tar.gz</code> of the instance's entire <code>/data</code> directory:
+          flows, credentials, any node-state, palette installs, Node-RED's own config files.
+          They're written to <code>BACKUP_PATH/&lt;instanceId&gt;/&lt;timestamp&gt;.tar.gz</code>
+          on the host, with a <code>backups</code> row in Postgres holding the metadata
+          (filename, checksum, size, status).
+        </p>
+
+        <h3>Schedule</h3>
+        <p>
+          Per-instance, configured in instance settings. Defaults: enabled, nightly at 02:00,
+          7-day retention. Backups run from the manager's cron and don't pause the container.
+        </p>
+
+        <h3>On demand</h3>
+        <p>
+          The Backups tab has a <i>Back up now</i> button. Clicking it spawns the backup job in
+          the background and surfaces a toast; the row appears in the list immediately with status
+          <code>in_progress</code> and flips to <code>completed</code> or <code>failed</code> when
+          the tar finishes. The dashboard auto-polls while there's a job in flight.
+        </p>
+
+        <h2 id="restore">Restoring</h2>
+
+        <h3>From a snapshot</h3>
+        <ul>
+          <li>Open the editor and click the caret next to Snapshot, OR open the instance's Backups tab.</li>
+          <li>Find the snapshot. Click <i>Restore</i>.</li>
+          <li>The manager stops the instance, rewrites <code>flows.json</code> and
+            <code>flows_cred.json</code> in <code>/data</code>, updates
+            <code>credentialSecret</code> on the row, and starts the instance.</li>
+          <li>Refresh the editor after a few seconds.</li>
+        </ul>
+
+        <h3>From a backup</h3>
+        <ul>
+          <li>Open the instance's Backups tab.</li>
+          <li>Find the backup. Click <i>Restore</i> and confirm.</li>
+          <li>The manager stops the container, extracts the tar over the existing
+            <code>/data</code>, and starts the container again.</li>
+        </ul>
+
+        <h2 id="retention">Retention &amp; storage</h2>
+        <ul>
+          <li>Backups older than the per-instance retention window (default 7 days) are deleted on
+            a daily cron. The file is unlinked and the row is removed.</li>
+          <li>Snapshots have no automatic retention; they live until you delete them. The dropdown
+            and the Backups tab both surface explicit delete actions.</li>
+          <li><code>BACKUP_PATH</code> is just a directory on the host. If you want it backed up
+            off-box, your existing backup system (restic, rsnapshot, borg, whatever) can treat
+            <code>BACKUP_PATH</code> as input. The contents are immutable tar.gz files.</li>
+        </ul>
+
+      </article>
+
+    </div>
+
+    <footer class="bottom">
+      <span><span class="copper">openflow</span> · apache-2.0 · openflow.ing</span>
+      <span>built on <a href="https://nodered.org">node-red</a> · <a href="https://fastify.dev">fastify</a> · <a href="https://www.emqx.io">emqx</a> · <a href="https://www.postgresql.org">postgres</a></span>
+    </footer>
+
+  </div>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>
